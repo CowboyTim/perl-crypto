@@ -1,0 +1,74 @@
+{
+   "abstract" : "Perl extension for using OpenSSL",
+   "author" : [
+      "Tim Aerts <aardbeiplantje@gmail.com>"
+   ],
+   "dynamic_config" : 0,
+   "generated_by" : "ExtUtils::MakeMaker version 7.34, CPAN::Meta::Converter version 2.150010",
+   "license" : [
+      "artistic_2"
+   ],
+   "meta-spec" : {
+      "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
+      "version" : 2
+   },
+   "name" : "crypto",
+   "no_index" : {
+      "directory" : [
+         "t"
+      ]
+   },
+   "prereqs" : {
+      "build" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "configure" : {
+         "requires" : {
+            "ExtUtils::MakeMaker" : "0"
+         }
+      },
+      "develop" : {
+         "requires" : {
+         }
+      },
+      "runtime" : {
+         "requires" : {
+            "Digest::SHA" : "0",
+            "Digest::MD5" : "0",
+            "Net::SSLeay" : "0",
+            "Crypt::CBC" : "0",
+            "Crypt::OpenSSL::AES" : "0",
+            "perl" : "5.008001"
+         }
+      },
+      "test" : {
+         "requires" : {
+            "base" : "0",
+            "vars" : "0",
+            "File::Basename" : "0",
+            "File::Path" : "0",
+            "File::Temp" : "0",
+            "Test::More" : "0.60_01",
+            "Digest::SHA" : "0",
+            "Digest::MD5" : "0",
+            "Net::SSLeay" : "0",
+            "Crypt::CBC" : "0",
+            "Crypt::OpenSSL::AES" : "0"
+         }
+      }
+   },
+   "release_status" : "stable",
+   "resources" : {
+      "bugtracker" : {
+         "web" : "https://github.com/CowboyTim/perl-crypto/issues"
+      },
+      "repository" : {
+         "type" : "git",
+         "url" : "git://github.com/CowboyTim/perl-crypto",
+         "web" : "https://github.com/CowboyTim/perl-crypto"
+      }
+   },
+   "version" : "1.0",
+}
