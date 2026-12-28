@@ -1,7 +1,17 @@
-# utils::crypt: OpenSSL (libcrypto, libssl) from lib/utils/crypt.xs, see README.md.
+# utils::crypt: OpenSSL 3.5 LTS (libcrypto, libssl), see README.md.
+#   OPENSSL_PREFIX=<dir> perl Makefile.PL   the static build of build_openssl.sh
+#   perl Makefile.PL                        the system's libssl/libcrypto (3.5 or newer)
 use strict;
 use warnings;
 use ExtUtils::MakeMaker;
+
+my $prefix = $ENV{OPENSSL_PREFIX};
+my @openssl = $prefix
+    ? (
+        INC  => "-I$prefix/include",
+        LIBS => ["-L$prefix/lib -lssl -lcrypto -ldl -lpthread"],   # no shared build: the static libs
+    )
+    : (LIBS => ['-lssl -lcrypto']);
 
 WriteMakefile(
     NAME             => 'utils::crypt',
@@ -11,7 +21,7 @@ WriteMakefile(
     # the XS of the module, from lib/utils/crypt.xs (see README.md)
     XSMULTI          => 1,
     XS               => { 'lib/utils/crypt.xs' => 'lib/utils/crypt.c' },
-    LIBS             => ['-L/usr/lib -lcrypto -lssl'],
+    @openssl,
     OPTIMIZE         => '-O3',
     NO_META          => 1,
     TEST_REQUIRES    => {

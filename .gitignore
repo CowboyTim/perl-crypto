@@ -12,3 +12,7 @@ pm_to_blib
 cover_db/
 *.tar.gz
 *.bak
+# build_openssl.sh: the downloaded archive, the source and the install prefix
+/openssl-dl/
+/openssl-*-build/
+/openssl-*-install/

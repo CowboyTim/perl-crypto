@@ -11,13 +11,16 @@ a non-blocking socket in userspace.
 
 ## Phases
 
-### 0. Cleanup and scaffolding
+### 0. Cleanup and scaffolding (done: OpenSSL 3.5.9, static, linked in)
 
 - Build OpenSSL 3.5 LTS from a pinned tarball into its own directory
   (`build_openssl.sh`), not the system's 3.0 (end of life Sep 2026).
 - `Makefile.PL`: use that build (`OPENSSL_PREFIX`), fail on anything older than 3.5.
 - XS: `#error` when the headers are older than 3.5.
 - Tests keep running with the CPAN modules until phase 1 replaces them.
+- Verified: `build_openssl.sh` builds 3.5.9 (sha256 checked) and the module links it
+  statically (`ldd` shows no libssl/libcrypto). Cross build for armhf: not done yet
+  (no `arm-linux-gnueabihf-gcc` on this host).
 
 ### 1. No CPAN modules
 

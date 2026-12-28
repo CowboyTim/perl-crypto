@@ -10,6 +10,12 @@
 #include <openssl/err.h>
 #include <openssl/sha.h>
 #include <openssl/md5.h>
+#include <openssl/opensslv.h>
+
+/* OpenSSL 3.5 LTS is the lowest supported (see PLAN.md) */
+#if OPENSSL_VERSION_NUMBER < 0x30500000L
+#error "utils::crypt needs OpenSSL 3.5 or newer (headers: OPENSSL_VERSION_TEXT)"
+#endif
 
 typedef uint32_t uint32_t_a4 __attribute__ ((aligned(4)));
 
