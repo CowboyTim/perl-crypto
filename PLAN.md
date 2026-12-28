@@ -61,3 +61,16 @@ a non-blocking socket in userspace.
   checked; the cross build for armhf is part of phase 0.
 - Shipping the library: a static OpenSSL inside the module's `.so`, or a shared
   `libcrypto` from the `.deb`.
+
+### 5. RSA
+
+- Key generation through `EVP_PKEY_keygen` (OpenSSL 3.5 API), 2048 bits minimum,
+  3072 the default; the size is the caller's choice, never below 2048.
+- Signatures: RSA-PSS with SHA-256 or SHA-384 for new code (`EVP_DigestSign` /
+  `EVP_DigestVerify`); PKCS#1 v1.5 only where a format needs it (certificates in TLS).
+- Encryption: RSA-OAEP with SHA-256 only. No PKCS#1 v1.5 encryption (padding oracles).
+- Keys in and out as DER and PEM (`OSSL_DECODER`/`OSSL_ENCODER`), so no PEM parser
+  of our own. Private keys never leave as plain text unless the caller asks for it.
+- Tests: NIST CAVP SigVer (PSS, PKCS#1 v1.5) and OAEP vectors, plus round trips,
+  a tampered signature and a wrong key that must be refused.
+- Needed by phase 3: certificate and handshake signatures (RSA-PSS for TLS 1.3).
