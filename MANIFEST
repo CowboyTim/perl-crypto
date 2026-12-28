@@ -1,8 +1,12 @@
+build_openssl.sh
 lib/utils/crypt.pm
 lib/utils/crypt.xs
 LICENSE.txt
 Makefile.PL
 MANIFEST			This list of files
 MANIFEST.SKIP
+PLAN.md
 README.md
+t/00lazy.t
 t/10crypt.t
+t/11gcm.t

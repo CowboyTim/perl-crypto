@@ -34,7 +34,7 @@ a non-blocking socket in userspace.
   neither the module nor the CLI produces for "no salt, no header, zero IV".
 - `TEST_REQUIRES` keeps only core modules (Test::More, File::Temp, File::Path).
 
-### 2. AES-256-GCM
+### 2. AES-256-GCM (done: XS, tests/11gcm.t against the McGrew-Viega vectors)
 
 - `utils::crypt::aes_256_gcm_encrypt($key, $plain, $aad)` returns nonce, tag
   and ciphertext; decrypt checks the tag and dies on mismatch.

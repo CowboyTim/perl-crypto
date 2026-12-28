@@ -47,3 +47,18 @@ the tests put `lib/`, `blib/arch` and `blib/lib` on `@INC` themselves.
 
 `.github/workflows/ci-runner.yml` runs `perl Makefile.PL`, `make` and `make test`
 on every push and pull request to `main`.
+
+## AES-256-GCM
+
+Authenticated encryption (NIST SP 800-38D), with OpenSSL's EVP API in the XS:
+
+```perl
+my $blob  = utils::crypt::aes_256_gcm_encrypt($key32, $plaintext, $aad);  # aad optional
+my $plain = utils::crypt::aes_256_gcm_decrypt($key32, $blob, $aad);       # dies on a bad tag
+```
+
+`$blob` is `nonce (12) . tag (16) . ciphertext`. The nonce is random per call.
+A 96-bit random nonce is safe for about 2^32 messages under one key; rotate keys
+before that. `aes_256_gcm_encrypt_iv($key, $iv, $plaintext, $aad)` takes the nonce
+from the caller and returns `(ciphertext, tag)`: for test vectors and protocols
+that fix the nonce. Reusing a nonce with the same key breaks GCM.

@@ -14,3 +14,5 @@
 \.c$
 \.so$
 \~$
+^openssl-
+^openssl-dl/

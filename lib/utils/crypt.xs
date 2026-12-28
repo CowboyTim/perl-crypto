@@ -10,6 +10,7 @@
 #include <openssl/err.h>
 #include <openssl/sha.h>
 #include <openssl/md5.h>
+#include <openssl/rand.h>
 #include <openssl/opensslv.h>
 
 /* OpenSSL 3.5 LTS is the lowest supported (see PLAN.md) */
@@ -18,6 +19,50 @@
 #endif
 
 typedef uint32_t uint32_t_a4 __attribute__ ((aligned(4)));
+
+/* AES-256-GCM (NIST SP 800-38D): blob = nonce (12) . tag (16) . ciphertext.
+ * The helpers return 1 on success, 0 on any OpenSSL error (no perl API here). */
+#define GCM_NONCE_LEN 12
+#define GCM_TAG_LEN   16
+#define GCM_KEY_LEN   32
+
+static int gcm_seal(const unsigned char *key, const unsigned char *iv,
+                    const unsigned char *pt, int pl,
+                    const unsigned char *aad, int al,
+                    unsigned char *ct, unsigned char *tag)
+{
+    EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
+    int outl = 0, fl = 0, ok = 0;
+    if(!ctx)
+        return 0;
+    ERR_clear_error();
+    ok = EVP_EncryptInit_ex(ctx, EVP_aes_256_gcm(), NULL, key, iv)
+        && (al == 0 || EVP_EncryptUpdate(ctx, NULL, &outl, aad, al))
+        && EVP_EncryptUpdate(ctx, ct, &outl, pt, pl)
+        && EVP_EncryptFinal_ex(ctx, ct + outl, &fl)
+        && EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_AEAD_GET_TAG, GCM_TAG_LEN, tag);
+    EVP_CIPHER_CTX_free(ctx);
+    return ok == 1;
+}
+
+static int gcm_open(const unsigned char *key, const unsigned char *iv,
+                    const unsigned char *ct, int cl,
+                    const unsigned char *aad, int al,
+                    const unsigned char *tag, unsigned char *pt)
+{
+    EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
+    int outl = 0, fl = 0, ok = 0;
+    if(!ctx)
+        return 0;
+    ERR_clear_error();
+    ok = EVP_DecryptInit_ex(ctx, EVP_aes_256_gcm(), NULL, key, iv)
+        && (al == 0 || EVP_DecryptUpdate(ctx, NULL, &outl, aad, al))
+        && EVP_DecryptUpdate(ctx, pt, &outl, ct, cl)
+        && EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_AEAD_SET_TAG, GCM_TAG_LEN, (void *)tag)
+        && EVP_DecryptFinal_ex(ctx, pt + outl, &fl);
+    EVP_CIPHER_CTX_free(ctx);
+    return ok == 1;
+}
 
 MODULE = utils::crypt   PACKAGE = utils::crypt
 
@@ -267,3 +312,112 @@ md5sum (key)
         ST(0) = sv_2mortal((SV *)newSVpvn((const unsigned char *)&sha_sum, 16));
         XSRETURN(1);
 
+
+
+SV *
+aes_256_gcm_encrypt(key, plaintext, aad=NULL)
+    SV *key
+    SV *plaintext
+    SV *aad
+    PREINIT:
+        STRLEN kl = 0, pl = 0, al = 0;
+        unsigned char *kp, *pp, *ap = (unsigned char *)"";
+        unsigned char nonce[GCM_NONCE_LEN];
+        unsigned char *blob;
+    CODE:
+        if(!SvOK(key))
+            croak("aes-256-gcm needs a key");
+        kp = (unsigned char *)SvPVbyte(key, kl);
+        if(kl != GCM_KEY_LEN)
+            croak("aes-256-gcm key must be %d bytes, got %lu", GCM_KEY_LEN, (unsigned long)kl);
+        pp = (unsigned char *)SvPVbyte(plaintext, pl);
+        if(aad != NULL && SvOK(aad))
+            ap = (unsigned char *)SvPVbyte(aad, al);
+        /* a fresh random nonce for every message: never reuse one with the same key */
+        if(RAND_bytes(nonce, GCM_NONCE_LEN) != 1)
+            croak("aes-256-gcm: no random nonce");
+        RETVAL = newSV(GCM_NONCE_LEN + GCM_TAG_LEN + pl + 1);
+        SvPOK_only(RETVAL);
+        blob = (unsigned char *)SvPVX(RETVAL);
+        memcpy(blob, nonce, GCM_NONCE_LEN);
+        if(!gcm_seal(kp, nonce, pp, (int)pl, ap, (int)al,
+                     blob + GCM_NONCE_LEN + GCM_TAG_LEN, blob + GCM_NONCE_LEN)){
+            SvREFCNT_dec(RETVAL);
+            croak("aes-256-gcm encrypt failed");
+        }
+        SvCUR_set(RETVAL, GCM_NONCE_LEN + GCM_TAG_LEN + pl);
+        blob[GCM_NONCE_LEN + GCM_TAG_LEN + pl] = '\0';
+    OUTPUT:
+        RETVAL
+
+SV *
+aes_256_gcm_decrypt(key, blob, aad=NULL)
+    SV *key
+    SV *blob
+    SV *aad
+    PREINIT:
+        STRLEN kl = 0, bl = 0, al = 0;
+        unsigned char *kp, *bp, *ap = (unsigned char *)"";
+        unsigned char *pt;
+        int cl;
+    CODE:
+        if(!SvOK(key))
+            croak("aes-256-gcm needs a key");
+        kp = (unsigned char *)SvPVbyte(key, kl);
+        if(kl != GCM_KEY_LEN)
+            croak("aes-256-gcm key must be %d bytes, got %lu", GCM_KEY_LEN, (unsigned long)kl);
+        bp = (unsigned char *)SvPVbyte(blob, bl);
+        if(bl < GCM_NONCE_LEN + GCM_TAG_LEN)
+            croak("aes-256-gcm blob too short (%lu bytes)", (unsigned long)bl);
+        if(aad != NULL && SvOK(aad))
+            ap = (unsigned char *)SvPVbyte(aad, al);
+        cl = (int)(bl - GCM_NONCE_LEN - GCM_TAG_LEN);
+        RETVAL = newSV(cl + 1);
+        SvPOK_only(RETVAL);
+        pt = (unsigned char *)SvPVX(RETVAL);
+        if(!gcm_open(kp, bp, bp + GCM_NONCE_LEN + GCM_TAG_LEN, cl, ap, (int)al,
+                     bp + GCM_NONCE_LEN, pt)){
+            SvREFCNT_dec(RETVAL);
+            croak("aes-256-gcm: authentication failed (wrong key, aad or data)");
+        }
+        SvCUR_set(RETVAL, cl);
+        pt[cl] = '\0';
+    OUTPUT:
+        RETVAL
+
+void
+aes_256_gcm_encrypt_iv(key, iv, plaintext, aad=NULL)
+    SV *key
+    SV *iv
+    SV *plaintext
+    SV *aad
+    PREINIT:
+        STRLEN kl = 0, il = 0, pl = 0, al = 0;
+        unsigned char *kp, *ip, *pp, *ap = (unsigned char *)"";
+        unsigned char *ct, tag[GCM_TAG_LEN];
+        SV *ct_sv, *tag_sv;
+    PPCODE:
+        if(!SvOK(key))
+            croak("aes-256-gcm needs a key");
+        kp = (unsigned char *)SvPVbyte(key, kl);
+        if(kl != GCM_KEY_LEN)
+            croak("aes-256-gcm key must be %d bytes, got %lu", GCM_KEY_LEN, (unsigned long)kl);
+        ip = (unsigned char *)SvPVbyte(iv, il);
+        if(il != GCM_NONCE_LEN)
+            croak("aes-256-gcm iv must be %d bytes, got %lu", GCM_NONCE_LEN, (unsigned long)il);
+        pp = (unsigned char *)SvPVbyte(plaintext, pl);
+        if(aad != NULL && SvOK(aad))
+            ap = (unsigned char *)SvPVbyte(aad, al);
+        ct_sv = newSV(pl + 1);
+        SvPOK_only(ct_sv);
+        ct = (unsigned char *)SvPVX(ct_sv);
+        if(!gcm_seal(kp, ip, pp, (int)pl, ap, (int)al, ct, tag)){
+            SvREFCNT_dec(ct_sv);
+            croak("aes-256-gcm encrypt failed");
+        }
+        SvCUR_set(ct_sv, pl);
+        ct[pl] = '\0';
+        tag_sv = newSVpvn((const char *)tag, GCM_TAG_LEN);
+        EXTEND(SP, 2);
+        PUSHs(sv_2mortal(ct_sv));
+        PUSHs(sv_2mortal(tag_sv));
