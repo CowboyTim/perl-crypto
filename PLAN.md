@@ -22,13 +22,12 @@ a non-blocking socket in userspace.
   statically (`ldd` shows no libssl/libcrypto). Cross build for armhf: not done yet
   (no `arm-linux-gnueabihf-gcc` on this host).
 
-### 1. No CPAN modules
+### 1. No CPAN modules (done: digests, HMAC, files in XS; CBC removed, no legacy formats)
 
 - Digests (md5, sha1, sha224/256/384/512, hmac) through `EVP_Digest*` / `HMAC` in
-  the XS; the Digest::SHA / Digest::MD5 fallback in the `AUTOLOAD` goes.
+  the XS; the Digest::SHA / Digest::MD5 fallback in `AUTOLOAD` goes.
 - AES through the EVP API in the XS; `Crypt::OpenSSL::AES` goes.
-- `Crypt::CBC` is replaced by XS code for the `Salted__` format
-  (`EVP_BytesToKey`); `Net::SSLeay` error and init calls go to the C API.
+- CBC is removed, not replaced (no legacy formats to read).
 - Test expectations come from NIST CAVP vectors and the `openssl` CLI, not from
   the old CPAN output. This also settles tests 74-78, which expect a value that
   neither the module nor the CLI produces for "no salt, no header, zero IV".
@@ -39,8 +38,7 @@ a non-blocking socket in userspace.
 - `utils::crypt::aes_256_gcm_encrypt($key, $plain, $aad)` returns nonce, tag
   and ciphertext; decrypt checks the tag and dies on mismatch.
 - Random 96-bit nonce from `RAND_bytes`; the caller never passes an IV.
-- CBC stays for reading existing data only (`aes_256_cbc_decrypt`, the `Salted__`
-  header); new encryption paths do not offer CBC.
+- CBC is dropped entirely: no legacy data has to be read (decided).
 - Nonce reuse with the same key is documented as fatal.
 
 ### 3. TLS on a socket

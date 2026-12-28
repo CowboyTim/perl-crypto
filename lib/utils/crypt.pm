@@ -6,51 +6,66 @@ use warnings;
 our $VERSION    = '0.01';
 our $XS_VERSION = $VERSION;
 
-# the functions of utils::crypt are in the XS module lib/utils/crypt.xs (OpenSSL), and
-# the digests come from Digest::SHA and Digest::MD5. The .so is loaded at the first
-# call of an XS function, not when this module is used. Calls are by full name, e.g.
-# utils::crypt::sha256_hex(...): nothing is exported.
+# The functions are in the XS module lib/utils/crypt.xs (OpenSSL 3.5). Its .so is
+# loaded at the first call of one of them, not when this module is used. Calls are
+# by full name, e.g. utils::crypt::sha256_hex(...): nothing is exported.
 my $xs_loaded;
 
-our ($_crypto_initialized, $_cpan_digest_initialized, $_crypto_module_loaded);
-
-sub md5_file {
-    my ($input) = @_;
-    return chksum_file($input, 'md5');
+sub AUTOLOAD {
+    our $AUTOLOAD;
+    return if $AUTOLOAD =~ m/::DESTROY$/;
+    if(!$xs_loaded){
+        # the probe of the library paths sets $!; the caller's errno is its own
+        local $!;
+        require XSLoader;
+        XSLoader::load(__PACKAGE__, $XS_VERSION);
+        $xs_loaded = 1;
+    }
+    no strict 'refs';
+    die "Undefined subroutine &$AUTOLOAD\n" unless defined &$AUTOLOAD;
+    goto &$AUTOLOAD;
 }
 
-sub sha512_file {
-    my ($input) = @_;
-    return chksum_file($input, 'sha512');
+# The digests (XS: digest(), digest_init()). Default digest for the file checksums:
+# UTIL_CRYPT_DEFAULT_CHECKSUM_DIGEST, else sha512.
+sub _default_alg { return $ENV{UTIL_CRYPT_DEFAULT_CHECKSUM_DIGEST} // 'sha512' }
+
+for my $alg (qw(md5 sha1 sha224 sha256 sha384 sha512)){
+    no strict 'refs';
+    *{"utils::crypt::${alg}"}     = sub { return digest($alg, $_[0]) };
+    *{"utils::crypt::${alg}_hex"} = sub { return unpack('H*', digest($alg, $_[0])) };
 }
 
-sub sha256_file {
-    my ($input) = @_;
-    return chksum_file($input, 'sha256');
+# base64 without padding (as Digest::SHA gives it), from the bits of the data
+sub _base64_unpadded {
+    my ($bin) = @_;
+    my $bits = unpack('B*', $bin);
+    my @alphabet = ('A'..'Z', 'a'..'z', '0'..'9', '+', '/');
+    my $out = '';
+    for(my $i = 0; $i < length($bits); $i += 6){
+        my $chunk = substr($bits, $i, 6);
+        $chunk .= '0' x (6 - length($chunk));
+        $out .= $alphabet[oct("0b$chunk")];
+    }
+    return $out;
 }
 
-sub sha512_hex {
-    my ($input) = @_;
-    return chksum_data($input, 'sha512');
+# HMAC with a SHA-2 or SHA-1 digest; the base64 is unpadded, as Digest::SHA gives it
+for my $alg (qw(sha1 sha256 sha384 sha512)){
+    no strict 'refs';
+    *{"utils::crypt::hmac_${alg}"}        = sub { return hmac($alg, $_[0], $_[1]) };
+    *{"utils::crypt::hmac_${alg}_hex"}    = sub { return unpack('H*', hmac($alg, $_[0], $_[1])) };
+    *{"utils::crypt::hmac_${alg}_base64"} = sub { return _base64_unpadded(hmac($alg, $_[0], $_[1])) };
 }
 
-sub sha256_hex {
-    my ($input) = @_;
-    return chksum_data($input, 'sha256');
-}
-
-sub md5_hex {
-    my ($input) = @_;
-    return chksum_data($input, 'md5');
-}
-
+# checksum of a file: a file name, a pipe ("cmd |"), or an open filehandle
 sub chksum_file {
-    my ($file_fn_or_fh, $digest_method, $cb_sub) = @_;
-
-    # open fh + default
+    my ($file_fn_or_fh, $alg, $cb_sub) = @_;
     $file_fn_or_fh //= '&STDIN';
+    $alg           //= _default_alg();
+
     my ($fh, $do_close);
-    my $fd = eval {fileno($file_fn_or_fh)};
+    my $fd = eval { fileno($file_fn_or_fh) };
     if(!$@ && defined $fd){
         $fh = $file_fn_or_fh;
     } else {
@@ -60,271 +75,48 @@ sub chksum_file {
     }
     binmode($fh);
 
-    # default data retrieval callback subroutine
     $cb_sub //= sub {
-        my $_data = <$fh>;
-        return unless defined $_data;
-        return $_data;
+        my $chunk = <$fh>;
+        return unless defined $chunk;
+        return $chunk;
     };
 
-    # init the digester, add data
-    my $ctx = digest_init($digest_method);
-    while(defined(my $_d_chunk = $cb_sub->())){
-        digest_add_data($ctx, $_d_chunk);
+    my $ctx = digest_init($alg);
+    while(defined(my $chunk = $cb_sub->())){
+        $ctx->add($chunk);
     }
 
-    # cleanup if we opened the FH
     if($do_close){
         close $fh or do {
-            my $err = $? == -1?$!:'exit='.($?>>8).',signal='.($?&127);
+            my $err = $? == -1 ? $! : 'exit='.($?>>8).',signal='.($?&127);
             die "Error closing pipe '$file_fn_or_fh': $err\n";
         };
     }
-    
-    # return result
-    return digest_hexdigest($ctx);
+    return unpack('H*', $ctx->_finish());
 }
 
+# checksum of data: a scalar, or a reference to one
+sub chksum_data {
+    my ($data_or_ref, $alg) = @_;
+    my $data = ref($data_or_ref) eq 'SCALAR' ? $$data_or_ref : $data_or_ref;
+    return unpack('H*', digest($alg // _default_alg(), $data));
+}
+
+sub md5_file    { return chksum_file($_[0], 'md5') }
+sub sha256_file { return chksum_file($_[0], 'sha256') }
+sub sha512_file { return chksum_file($_[0], 'sha512') }
+
+# the incremental interface: digest_init, digest_add_data, digest_hexdigest
 sub digest_add_data {
-    my ($ctx, $_d_chunk) = @_;
-    return 0 unless length($_d_chunk//'');
-    Net::SSLeay::EVP_DigestUpdate($ctx, $_d_chunk);
-    return length($_d_chunk);
+    my ($ctx, $data) = @_;
+    return 0 unless length($data // '');
+    $ctx->add($data);
+    return length($data);
 }
 
 sub digest_hexdigest {
     my ($ctx) = @_;
-    # resulting binary digest value
-    my $bin_hex_digest = Net::SSLeay::EVP_DigestFinal($ctx);
-    Net::SSLeay::EVP_MD_CTX_destroy($ctx);
-    # digest/ssl error check
-    die_if_ssl_error();
-    # return hex digest value
-    return unpack('H*', $bin_hex_digest);
-}
-
-sub chksum_data {
-    my ($data_or_ref, $digest_method) = @_;
-    my $is_scalar_ref = eval {no warnings 'void';$$data_or_ref;return 1};
-    my $in_mem_fh;
-    if($is_scalar_ref){
-        open($in_mem_fh, '<',  $data_or_ref) or die "Error memfd: $!\n";
-    } else {
-        open($in_mem_fh, '<', \$data_or_ref) or die "Error memfd: $!\n";
-    }
-    return chksum_file($in_mem_fh, $digest_method);
-}
-
-sub digest_init {
-    my ($digest_method) = @_;
-    $_crypto_initialized //= crypto_init();
-    Net::SSLeay::ERR_clear_error();
-    {
-        no warnings 'once';
-        $digest_method //= $ENV{UTIL_CRYPT_DEFAULT_CHECKSUM_DIGEST} // $::UTIL_CRYPT_DEFAULT_CHECKSUM_DIGEST // 'sha512';
-    }
-    my $rv  = Net::SSLeay::EVP_get_digestbyname($digest_method);
-    die_if_ssl_error();
-    my $ctx = Net::SSLeay::EVP_MD_CTX_create();
-    die_if_ssl_error();
-    Net::SSLeay::EVP_DigestInit($ctx, $rv);
-    die_if_ssl_error();
-    return $ctx;
-}
-
-sub chksum_reinit {
-    $_crypto_initialized      = undef;
-    $_cpan_digest_initialized = undef;
-    return;
-}
-
-sub aes_256_cbc {
-    my ($aes_key, %args) = @_;
-
-    eval {require Crypt::CBC};
-    die $@ if $@;
-
-    # default to a header with a salt for OpenSSL compatibility, delete the
-    # -cipher, as we might override it with an ENV variable.
-    $args{-header} //= 'salt';
-    $args{-key}    //= $aes_key if defined $aes_key;
-    my $cipher = delete $args{-cipher};
-    my $cbc = Crypt::CBC->new(
-        -cipher  => $args{-cipher} // $ENV{UTIL_CRYPT_DEFAULT_CBC_CIPHER} // $::UTIL_CRYPT_DEFAULT_CBC_CIPHER // 'Crypt::OpenSSL::AES',
-        (defined $args{-key}?(
-            -keysize => length($args{-key})
-        ):()),
-        -nodeprecate=>1,
-        %args,
-    );
-    return $cbc;
-}
-
-sub aes_256_cbc_encryptor {
-    my $cbc = aes_256_cbc(@_);
-    $cbc->start('E');
-    return $cbc;
-}
-
-sub aes_256_cbc_decryptor {
-    my $cbc = aes_256_cbc(@_);
-    $cbc->start('D');
-    return $cbc;
-}
-
-sub aes_256_cbc_data_decrypt_hex {
-    my ($aes_key, $inciphertext) = @_;
-    # in fact the same as aes_256_cbc_string_decrypt_hex
-    return aes_256_cbc_decrypt_hex(aes_256_cbc($aes_key), $inciphertext);
-}
-
-sub aes_256_cbc_data_encrypt_hex {
-    my ($aes_key, $inplaintext) = @_;
-    # in fact the same as aes_256_cbc_string_encrypt_hex
-    return aes_256_cbc_encrypt_hex(aes_256_cbc($aes_key), $inplaintext);
-}
-
-sub aes_256_cbc_string_encrypt_hex {
-    my ($aes_key, $inplaintext, %args) = @_;
-    my $ecbc = aes_256_cbc_encryptor($aes_key, %args);
-    my $outciphertext = aes_256_cbc_add_data($ecbc, $inplaintext);
-    $outciphertext   .= aes_256_cbc_finish($ecbc);
-    return unpack('H*', $outciphertext);
-}
-
-sub aes_256_cbc_string_decrypt_hex {
-    my ($aes_key, $inciphertext, %args) = @_;
-    my $dcbc = aes_256_cbc_decryptor($aes_key, %args);
-    my $outplaintext = aes_256_cbc_add_data($dcbc, pack('H*',$inciphertext));
-    $outplaintext   .= aes_256_cbc_finish($dcbc);
-    return $outplaintext;
-}
-
-sub aes_256_cbc_string_encrypt {
-    my ($aes_key, $inplaintext, %args) = @_;
-    my $ecbc = aes_256_cbc_encryptor($aes_key, %args);
-    my $outciphertext = aes_256_cbc_add_data($ecbc, $inplaintext);
-    $outciphertext   .= aes_256_cbc_finish($ecbc);
-    return $outciphertext;
-}
-
-sub aes_256_cbc_string_decrypt {
-    my ($aes_key, $inciphertext, %args) = @_;
-    my $dcbc = aes_256_cbc_decryptor($aes_key, %args);
-    my $outplaintext = aes_256_cbc_add_data($dcbc, $inciphertext);
-    $outplaintext   .= aes_256_cbc_finish($dcbc);
-    return $outplaintext;
-}
-
-sub aes_256_cbc_add_data {
-    my ($cbc, $data) = @_;
-    return $cbc->crypt($data);
-}
-
-sub aes_256_cbc_finish {
-    my ($cbc) = @_;
-    return $cbc->finish();
-}
-
-sub aes_256_cbc_encrypt_hex {
-    my ($cbc, $plaintxt) = @_;
-    return $cbc->encrypt_hex($plaintxt);
-}
-
-sub aes_256_cbc_decrypt_hex {
-    my ($cbc, $ciphertxt) = @_;
-    return $cbc->decrypt_hex($ciphertxt);
-}
-
-sub get_ssl_error {
-    my $errstr = '';
-    while(my $err = Net::SSLeay::ERR_get_error()){
-        $errstr .= "$err:".Net::SSLeay::ERR_error_string($err);
-    }
-    return $errstr if length($errstr);
-    return '';
-}
-
-sub die_if_ssl_error {
-    my ($die_reason) = @_;
-    $die_reason //= '';
-    $die_reason  .= ': ' if length($die_reason);
-    my $errstr = get_ssl_error();
-    die "$die_reason$errstr\n" if length($errstr);
-}
-
-sub AUTOLOAD {
-    our $AUTOLOAD;
-    return if $AUTOLOAD =~ m/::DESTROY$/;
-    no strict 'refs';
-    my $method = $AUTOLOAD =~ s/.*:://r;
-
-    # a function of Digest::SHA or Digest::MD5 (sha256_hex, hmac_sha1_hex, md5, ...):
-    # those need no XS, so the .so is not loaded for them
-    my $digest = _digest_sub($method);
-    if(defined $digest){
-        *{$AUTOLOAD} = $digest;
-        goto &$AUTOLOAD;
-    }
-
-    # everything else is XS (AES_encrypt, EVP_cbc, sha512sum, ...): load the .so once
-    if(!$xs_loaded){
-        # the probe of the library paths sets $!; the caller's errno is its own
-        local $!;
-        require XSLoader;
-        XSLoader::load(__PACKAGE__, $XS_VERSION);
-        $xs_loaded = 1;
-    }
-    die "No such method $AUTOLOAD supported\n" unless defined &$AUTOLOAD;
-    goto &$AUTOLOAD;
-}
-
-sub _digest_sub {
-    my ($method) = @_;
-    $_cpan_digest_initialized //= _init_cpan_digest();
-    my $module = $method =~ m/md5/ ? 'Digest::MD5' : 'Digest::SHA';
-    return $module->can($method);
-}
-
-sub _init_cpan_digest {
-    return $_cpan_digest_initialized //= do {
-        eval {require Digest::SHA};
-        die $@ if $@;
-        eval {require Digest::MD5};
-        die $@ if $@;
-        1;
-    }
-}
-
-sub _load_crypto_cpan_module {
-    eval {require Net::SSLeay};
-    die $@ if $@;
-    return 1;
-}
-
-sub crypto_init {
-    $_crypto_module_loaded //= _load_crypto_cpan_module();
-    Net::SSLeay::load_error_strings();
-    Net::SSLeay::ERR_clear_error();
-    if($ENV{UTIL_CRYPT_FIPS_ENABLED} // $::UTIL_CRYPT_FIPS_ENABLED // do '/proc/sys/crypto/fips_enabled'){
-        # FIXME: Net::SSLeay::FIPS_mode_set() just prints and deletes the error
-        eval {
-            Net::SSLeay::FIPS_mode_set(1)
-                or die_if_ssl_error("Error enabling FIPS");
-            return;
-        };
-        if($@){
-            chomp(my $err = $@);
-            die "$err\n";
-        }
-    }
-    # same as Net::SSLeay::initialize()
-    Net::SSLeay::SSLeay_add_ssl_algorithms();    # Important!
-    Net::SSLeay::randomize();
-    Net::SSLeay::ENGINE_load_builtin_engines();  # If you want built-in engines
-    Net::SSLeay::ENGINE_register_all_complete(); # If you want built-in engines
-    Net::SSLeay::ERR_clear_error();
-    return 1;
+    return unpack('H*', $ctx->_finish());
 }
 
 1;

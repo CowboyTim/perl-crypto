@@ -25,14 +25,8 @@ WriteMakefile(
     OPTIMIZE         => '-O3',
     NO_META          => 1,
     TEST_REQUIRES    => {
-        "Test::More"          => "0.60_01",
-        "File::Temp"          => "0",
-        "File::Path"          => "0",
-        "Digest::SHA"         => "0",
-        "Digest::MD5"         => "0",
-        "Net::SSLeay"         => "0",
-        "Crypt::CBC"          => "0",
-        "Crypt::OpenSSL::AES" => "0",
+        "Test::More"  => "0.60_01",
+        "File::Temp"  => "0",
     },
     BUILD_REQUIRES   => {'ExtUtils::MakeMaker' => '7.12'},
 );
