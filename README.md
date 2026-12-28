@@ -1,4 +1,4 @@
-# Util::CRYPT
+# utils::crypt
 
 Perl CPAN module with a binding to OpenSSL (libcrypto and libssl): digests
 (md5, sha1, sha256, sha512, hmac) and AES-256-CBC, using the OpenSSL APIs from Perl.
@@ -12,15 +12,15 @@ dynamically linked third party library, so the library is chosen at build time.
 Nothing is exported. Calls are by full name:
 
 ```perl
-use Util::CRYPT;
+use utils::crypt;
 
-my $hex  = Util::CRYPT::sha256_hex($data);
-my $sum  = Util::CRYPT::chksum_file($filename, 'sha512');
-my $enc  = Util::CRYPT::AES_256_cbc_encrypt(...);
+my $hex  = utils::crypt::sha256_hex($data);
+my $sum  = utils::crypt::chksum_file($filename, 'sha512');
+my $enc  = utils::crypt::AES_256_cbc_encrypt(...);
 ```
 
-The XS functions are in `lib/Util/CRYPT.xs`; their `.so` is loaded at the first
-call of one of them, not when the module is used (`use Util::CRYPT` loads
+The XS functions are in `lib/utils/crypt.xs`; their `.so` is loaded at the first
+call of one of them, not when the module is used (`use utils::crypt` loads
 nothing). A call of an XS function without the `.so` built dies with the load
 error. The Perl functions and the Digest::SHA / Digest::MD5 functions need no XS.
 

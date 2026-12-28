@@ -1,4 +1,4 @@
-package Util::CRYPT;
+package utils::crypt;
 
 use strict;
 use warnings;
@@ -6,10 +6,10 @@ use warnings;
 our $VERSION    = '0.01';
 our $XS_VERSION = $VERSION;
 
-# the functions of Util::CRYPT are in the XS module lib/Util/CRYPT.xs (OpenSSL), and
+# the functions of utils::crypt are in the XS module lib/utils/crypt.xs (OpenSSL), and
 # the digests come from Digest::SHA and Digest::MD5. The .so is loaded at the first
 # call of an XS function, not when this module is used. Calls are by full name, e.g.
-# Util::CRYPT::sha256_hex(...): nothing is exported.
+# utils::crypt::sha256_hex(...): nothing is exported.
 my $xs_loaded;
 
 our ($_crypto_initialized, $_cpan_digest_initialized, $_crypto_module_loaded);

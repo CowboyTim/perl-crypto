@@ -1,16 +1,16 @@
-# Util::CRYPT: OpenSSL (libcrypto, libssl) from lib/Util/CRYPT.xs, see README.md.
+# utils::crypt: OpenSSL (libcrypto, libssl) from lib/utils/crypt.xs, see README.md.
 use strict;
 use warnings;
 use ExtUtils::MakeMaker;
 
 WriteMakefile(
-    NAME             => 'Util::CRYPT',
-    VERSION_FROM     => 'lib/Util/CRYPT.pm',
+    NAME             => 'utils::crypt',
+    VERSION_FROM     => 'lib/utils/crypt.pm',
     ABSTRACT         => 'Perl extension for using OpenSSL (libcrypto, libssl) digests and AES',
     MIN_PERL_VERSION => '5.032',
-    # the XS of the module, from lib/Util/CRYPT.xs (see README.md)
+    # the XS of the module, from lib/utils/crypt.xs (see README.md)
     XSMULTI          => 1,
-    XS               => { 'lib/Util/CRYPT.xs' => 'lib/Util/CRYPT.c' },
+    XS               => { 'lib/utils/crypt.xs' => 'lib/utils/crypt.c' },
     LIBS             => ['-L/usr/lib -lcrypto -lssl'],
     OPTIMIZE         => '-O3',
     NO_META          => 1,

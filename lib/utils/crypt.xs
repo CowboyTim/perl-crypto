@@ -13,7 +13,7 @@
 
 typedef uint32_t uint32_t_a4 __attribute__ ((aligned(4)));
 
-MODULE = Util::CRYPT   PACKAGE = Util::CRYPT
+MODULE = utils::crypt   PACKAGE = utils::crypt
 
 PROTOTYPES: DISABLE
 
