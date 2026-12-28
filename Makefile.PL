@@ -1,42 +1,28 @@
+# Util::CRYPT: OpenSSL (libcrypto, libssl) from lib/Util/CRYPT.xs, see README.md.
+use strict;
+use warnings;
 use ExtUtils::MakeMaker;
 
 WriteMakefile(
-    NAME                => 'Util::CRYPT',
-    VERSION_FROM        => 'CRYPT.pm',
-    LIBS                => ['-L/usr/lib -lcrypto -lssl'],
-    DEFINE              => '',
-    INC                 => '-I.',
-    NO_META             => 1,
-    NO_MYMETA           => 1,
-    OPTIMIZE            => '-O3',
-    LINKTYPE            => 'dynamic',
-    TEST_REQUIRES      => {
-        "base"                => "0",
-        "File::Basename"      => "0",
-        "File::Path"          => "0",
-        "File::Temp"          => "0",
+    NAME             => 'Util::CRYPT',
+    VERSION_FROM     => 'lib/Util/CRYPT.pm',
+    ABSTRACT         => 'Perl extension for using OpenSSL (libcrypto, libssl) digests and AES',
+    MIN_PERL_VERSION => '5.032',
+    # the XS of the module, from lib/Util/CRYPT.xs (see README.md)
+    XSMULTI          => 1,
+    XS               => { 'lib/Util/CRYPT.xs' => 'lib/Util/CRYPT.c' },
+    LIBS             => ['-L/usr/lib -lcrypto -lssl'],
+    OPTIMIZE         => '-O3',
+    NO_META          => 1,
+    TEST_REQUIRES    => {
         "Test::More"          => "0.60_01",
+        "File::Temp"          => "0",
+        "File::Path"          => "0",
         "Digest::SHA"         => "0",
         "Digest::MD5"         => "0",
         "Net::SSLeay"         => "0",
         "Crypt::CBC"          => "0",
         "Crypt::OpenSSL::AES" => "0",
     },
-    BUILD_REQUIRES      => {"ExtUtils::MakeMaker" => '7.12'},
+    BUILD_REQUIRES   => {'ExtUtils::MakeMaker' => '7.12'},
 );
-
-package MY;
-sub test_via_harness {
-  my($self, $perl, $tests) = @_;
-  local $_ = $self->SUPER::test_via_harness($perl, $tests);
-  s/PERL_DL_NONLAZY=1//g;
-  return $_;
-}
-
-sub test_via_script {
-  my($self, $perl, $tests) = @_;
-  local $_ = $self->SUPER::test_via_script($perl, $tests);
-  s/PERL_DL_NONLAZY=1//g;
-  return $_;
-}
-

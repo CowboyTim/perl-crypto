@@ -1,57 +1,16 @@
 package Util::CRYPT;
 
-use strict; use warnings;
-use base qw(Exporter);
-use vars qw($AUTOLOAD);
+use strict;
+use warnings;
 
-our $VERSION = '0.01';
+our $VERSION    = '0.01';
+our $XS_VERSION = $VERSION;
 
-our @EXPORT    = ();
-our @EXPORT_OK = qw(
-    chksum_file
-    chksum_data
-    digest_init
-    digest_hexdigest
-    digest_add_data
-    sha512_file
-    sha256_file
-    md5_file
-    sha256_hex
-    sha256
-    sha512_hex
-    sha512
-    md5_hex
-    hmac_sha256_base64
-    hmac_sha256_hex
-    hmac_sha256
-    hmac_sha1_hex
-    AES_encrypt
-    AES_decrypt
-    aes_256_cbc
-    aes_256_cbc_encryptor
-    aes_256_cbc_decryptor
-    aes_256_cbc_encrypt_hex
-    aes_256_cbc_decrypt_hex
-    aes_256_cbc_add_data
-    aes_256_cbc_finish
-    aes_256_cbc_string_decrypt_hex
-    aes_256_cbc_string_encrypt_hex
-    aes_256_cbc_data_decrypt_hex
-    aes_256_cbc_data_encrypt_hex
-    aes_256_cbc_string_decrypt
-    aes_256_cbc_string_encrypt
-    AES_256_cbc_encrypt
-    AES_256_cbc_decrypt
-    EVP_cbc
-);
-
-eval {
-    require XSLoader;
-    XSLoader::load('Util::CRYPT', $VERSION);
-};
-if($@){
-    die $@;
-}
+# the functions of Util::CRYPT are in the XS module lib/Util/CRYPT.xs (OpenSSL), and
+# the digests come from Digest::SHA and Digest::MD5. The .so is loaded at the first
+# call of an XS function, not when this module is used. Calls are by full name, e.g.
+# Util::CRYPT::sha256_hex(...): nothing is exported.
+my $xs_loaded;
 
 our ($_crypto_initialized, $_cpan_digest_initialized, $_crypto_module_loaded);
 
@@ -295,22 +254,36 @@ sub die_if_ssl_error {
 }
 
 sub AUTOLOAD {
-    my (@args) = @_;
-    $_cpan_digest_initialized //= _init_cpan_digest();
+    our $AUTOLOAD;
+    return if $AUTOLOAD =~ m/::DESTROY$/;
     no strict 'refs';
-    my $method = $AUTOLOAD =~ s/.*:://gr;
-    if($method =~ m/md5/){
-        *{$method} = *{"Digest::MD5::$method"};
-    } else {
-        *{$method} = *{"Digest::SHA::$method"};
+    my $method = $AUTOLOAD =~ s/.*:://r;
+
+    # a function of Digest::SHA or Digest::MD5 (sha256_hex, hmac_sha1_hex, md5, ...):
+    # those need no XS, so the .so is not loaded for them
+    my $digest = _digest_sub($method);
+    if(defined $digest){
+        *{$AUTOLOAD} = $digest;
+        goto &$AUTOLOAD;
     }
-    if(!UNIVERSAL::can("Util::CRYPT", $method)){
-        die "No such method $AUTOLOAD supported\n";
+
+    # everything else is XS (AES_encrypt, EVP_cbc, sha512sum, ...): load the .so once
+    if(!$xs_loaded){
+        # the probe of the library paths sets $!; the caller's errno is its own
+        local $!;
+        require XSLoader;
+        XSLoader::load(__PACKAGE__, $XS_VERSION);
+        $xs_loaded = 1;
     }
-    local $SIG{__WARN__} = sub {
-        die @_ if $_[0] =~ m/^Use of inherited AUTOLOAD for non-method $AUTOLOAD()/;
-    };
-    return &{$AUTOLOAD}(@args);
+    die "No such method $AUTOLOAD supported\n" unless defined &$AUTOLOAD;
+    goto &$AUTOLOAD;
+}
+
+sub _digest_sub {
+    my ($method) = @_;
+    $_cpan_digest_initialized //= _init_cpan_digest();
+    my $module = $method =~ m/md5/ ? 'Digest::MD5' : 'Digest::SHA';
+    return $module->can($method);
 }
 
 sub _init_cpan_digest {

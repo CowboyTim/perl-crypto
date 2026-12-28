@@ -2,44 +2,12 @@ use Test::More tests => 208;
 
 use strict; use warnings;
 use FindBin;
-use lib "$FindBin::Bin/blib/lib";
+use lib "$FindBin::Bin/../lib", "$FindBin::Bin/../blib/arch", "$FindBin::Bin/../blib/lib";
 
 use File::Temp qw(tempdir);
 use File::Path qw(mkpath rmtree);
 
-BEGIN { use_ok('Util::CRYPT', qw(
-    chksum_file
-    chksum_data
-    digest_init
-    digest_hexdigest
-    digest_add_data
-    sha512_file
-    sha256_file
-    md5_file
-    sha256_hex
-    sha256
-    sha512_hex
-    sha512
-    md5_hex
-    hmac_sha256_base64
-    hmac_sha256_hex
-    AES_encrypt
-    AES_decrypt
-    aes_256_cbc
-    aes_256_cbc_encryptor
-    aes_256_cbc_decryptor
-    aes_256_cbc_encrypt_hex
-    aes_256_cbc_decrypt_hex
-    aes_256_cbc_add_data
-    aes_256_cbc_finish
-    aes_256_cbc_string_decrypt_hex
-    aes_256_cbc_string_encrypt_hex
-    aes_256_cbc_string_decrypt
-    aes_256_cbc_string_encrypt
-    AES_256_cbc_encrypt
-    AES_256_cbc_decrypt
-    EVP_cbc
-)) }
+BEGIN { use_ok('Util::CRYPT') }
 
 local $SIG{__WARN__} = sub {die "WARNING DIE CATCHER:",@_};
 
@@ -64,20 +32,20 @@ my $t_01_sha512 = 'cb1e1926239b467c8e9affd7d22cea4993940d1e8f5377a1540d2b58e10be
     open(my $fh, '>', $fn) or die $!;
     print {$fh} $t_01_data;
     close($fh) or die $!;
-    my $checksum = chksum_file($fn);
+    my $checksum = Util::CRYPT::chksum_file($fn);
     is($checksum, $t_01_sha512, "(file) checksum ok for $fn");
-    my $sha512sum= sha512_file($fn);
+    my $sha512sum= Util::CRYPT::sha512_file($fn);
     is($sha512sum, $t_01_sha512, "(file) sha512sum ok for $fn");
     is($sha512sum, $checksum, 'default for chksum_file is to use sha 512, so they need to be the same');
-    my $sha256sum= sha256_file($fn);
+    my $sha256sum= Util::CRYPT::sha256_file($fn);
     is($sha256sum, $t_01_sha256, "(file) sha256sum ok for $fn");
-    my $md5sum   = md5_file($fn);
+    my $md5sum   = Util::CRYPT::md5_file($fn);
     is($md5sum, $t_01_md5, "(file) md5sum ok for $fn");
-    my $newsha256 = chksum_file($fn, 'sha256');
+    my $newsha256 = Util::CRYPT::chksum_file($fn, 'sha256');
     is($newsha256, $t_01_sha256, "(file) checksum (sha256) ok for $fn, chksum_file default override");
     {
         local $::UTIL_CRYPT_DEFAULT_CHECKSUM_DIGEST = 'sha256';
-        my $newsha256 = chksum_file($fn);
+        my $newsha256 = Util::CRYPT::chksum_file($fn);
         is($newsha256, $t_01_sha256, "(file) checksum (sha256) ok for $fn, chksum_file default override via local global var");
     }
 }
@@ -88,16 +56,16 @@ my $t_01_sha512 = 'cb1e1926239b467c8e9affd7d22cea4993940d1e8f5377a1540d2b58e10be
     open(my $fh, '>', $fn) or die $!;
     print {$fh} $t_01_data;
     close($fh) or die $!;
-    my $checksum = chksum_file("cat $fn|");
+    my $checksum = Util::CRYPT::chksum_file("cat $fn|");
     is($checksum, $t_01_sha512,        "(pipe) checksum ok for $fn");
-    my $sha512sum= sha512_file("cat $fn|");
+    my $sha512sum= Util::CRYPT::sha512_file("cat $fn|");
     is($sha512sum, $t_01_sha512,        "(pipe) sha512sum ok for $fn");
     is($sha512sum, $checksum, '(pipe) default for chksum_file is to use sha 512, so they need to be the same');
-    my $sha256sum= sha256_file("cat $fn|");
+    my $sha256sum= Util::CRYPT::sha256_file("cat $fn|");
     is($sha256sum, $t_01_sha256, "(pipe) sha256sum ok for $fn");
-    my $md5sum   = md5_file("cat $fn|");
+    my $md5sum   = Util::CRYPT::md5_file("cat $fn|");
     is($md5sum, $t_01_md5, "(pipe) md5sum ok for $fn");
-    my $newsha256 = chksum_file("cat $fn|", 'sha256');
+    my $newsha256 = Util::CRYPT::chksum_file("cat $fn|", 'sha256');
     is($newsha256, $t_01_sha256, "(pipe) checksum (sha256) ok for $fn, chksum_file default override");
 }
 
@@ -108,20 +76,20 @@ my $t_01_sha512 = 'cb1e1926239b467c8e9affd7d22cea4993940d1e8f5377a1540d2b58e10be
     print {$fh} $t_01_data;
     close($fh) or die $!;
     open(my $ifh, '<', $fn) or die $!;
-    my $checksum = chksum_file($ifh);
+    my $checksum = Util::CRYPT::chksum_file($ifh);
     seek($ifh, 0, 0) or die $!;
     is($checksum, $t_01_sha512,        "(fh) checksum ok for $fn");
-    my $sha512sum= sha512_file($ifh);
+    my $sha512sum= Util::CRYPT::sha512_file($ifh);
     seek($ifh, 0, 0) or die $!;
     is($sha512sum, $t_01_sha512,        "(fh) sha512sum ok for $fn");
     is($sha512sum, $checksum, '(fh) default for chksum_file is to use sha 512, so they need to be the same');
-    my $sha256sum= sha256_file($ifh);
+    my $sha256sum= Util::CRYPT::sha256_file($ifh);
     seek($ifh, 0, 0) or die $!;
     is($sha256sum, $t_01_sha256, "(fh) sha256sum ok for $fn");
-    my $md5sum   = md5_file($ifh);
+    my $md5sum   = Util::CRYPT::md5_file($ifh);
     seek($ifh, 0, 0) or die $!;
     is($md5sum, $t_01_md5, "(fh) md5sum ok for $fn");
-    my $newsha256 = chksum_file($ifh, 'sha256');
+    my $newsha256 = Util::CRYPT::chksum_file($ifh, 'sha256');
     seek($ifh, 0, 0) or die $!;
     is($newsha256, $t_01_sha256,
         "(fh) checksum (sha256) ok for $fn, chksum_file default override");
@@ -132,20 +100,20 @@ my $t_01_sha512 = 'cb1e1926239b467c8e9affd7d22cea4993940d1e8f5377a1540d2b58e10be
     my $fn = "<memory>";
     my $data = $t_01_data;
     open(my $ifh, '<', \$data) or die $!;
-    my $checksum = chksum_file($ifh);
+    my $checksum = Util::CRYPT::chksum_file($ifh);
     seek($ifh, 0, 0) or die $!;
     is($checksum, $t_01_sha512,        "(fh mem) checksum ok for $fn");
-    my $sha512sum= sha512_file($ifh);
+    my $sha512sum= Util::CRYPT::sha512_file($ifh);
     seek($ifh, 0, 0) or die $!;
     is($sha512sum, $t_01_sha512,        "(fh mem) sha512sum ok for $fn");
     is($sha512sum, $checksum, '(fh mem) default for chksum_file is to use sha 512, so they need to be the same');
-    my $sha256sum= sha256_file($ifh);
+    my $sha256sum= Util::CRYPT::sha256_file($ifh);
     seek($ifh, 0, 0) or die $!;
     is($sha256sum, $t_01_sha256, "(fh mem) sha256sum ok for $fn");
-    my $md5sum   = md5_file($ifh);
+    my $md5sum   = Util::CRYPT::md5_file($ifh);
     seek($ifh, 0, 0) or die $!;
     is($md5sum, $t_01_md5, "(fh mem) md5sum ok for $fn");
-    my $newsha256 = chksum_file($ifh, 'sha256');
+    my $newsha256 = Util::CRYPT::chksum_file($ifh, 'sha256');
     seek($ifh, 0, 0) or die $!;
     is($newsha256, $t_01_sha256,
         "(fh mem) checksum (sha256) ok for $fn, chksum_file default override");
@@ -159,16 +127,16 @@ my $t_01_sha512 = 'cb1e1926239b467c8e9affd7d22cea4993940d1e8f5377a1540d2b58e10be
     close($fh) or die $!;
     my $data = do {my $_f; open($_f, '<', $fn); <$_f>};
     is($data, $t_01_data, "data ok");
-    my $checksum = chksum_data($data);
+    my $checksum = Util::CRYPT::chksum_data($data);
     is($checksum, $t_01_sha512,        "checksum ok for (data) $fn");
-    my $sha512sum= sha512_hex($data);
+    my $sha512sum= Util::CRYPT::sha512_hex($data);
     is($sha512sum, $t_01_sha512,        "sha512sum ok for (data) $fn");
     is($sha512sum, $checksum, 'default for (data) chksum_file is to use sha 512, so they need to be the same');
-    my $sha256sum= sha256_hex($data);
+    my $sha256sum= Util::CRYPT::sha256_hex($data);
     is($sha256sum, $t_01_sha256, "sha256sum ok for (data) $fn");
-    my $md5sum   = md5_hex($data);
+    my $md5sum   = Util::CRYPT::md5_hex($data);
     is($md5sum, $t_01_md5, "md5sum ok for (data) $fn");
-    my $newsha256 = chksum_data($data, 'sha256');
+    my $newsha256 = Util::CRYPT::chksum_data($data, 'sha256');
     is($newsha256, $t_01_sha256, "checksum (sha256) ok for (data) $fn, chksum_file default override");
 }
 
@@ -181,16 +149,16 @@ my $t_01_sha512 = 'cb1e1926239b467c8e9affd7d22cea4993940d1e8f5377a1540d2b58e10be
     my $indata = do {my $_f; open($_f, '<', $fn); <$_f>};
     my $data = \$indata;
     is($$data, $t_01_data, "data ok");
-    my $checksum = chksum_data($data);
+    my $checksum = Util::CRYPT::chksum_data($data);
     is($checksum, $t_01_sha512,        "checksum ok for (ref data) $fn");
-    my $sha512sum= sha512_hex($data);
+    my $sha512sum= Util::CRYPT::sha512_hex($data);
     is($sha512sum, $t_01_sha512,        "sha512sum ok for (ref data) $fn");
     is($sha512sum, $checksum, 'default for (ref data) chksum_file is to use sha 512, so they need to be the same');
-    my $sha256sum= sha256_hex($data);
+    my $sha256sum= Util::CRYPT::sha256_hex($data);
     is($sha256sum, $t_01_sha256, "sha256sum ok for (ref data) $fn");
-    my $md5sum   = md5_hex($data);
+    my $md5sum   = Util::CRYPT::md5_hex($data);
     is($md5sum, $t_01_md5, "md5sum ok for (ref data) $fn");
-    my $newsha256 = chksum_data($data, 'sha256');
+    my $newsha256 = Util::CRYPT::chksum_data($data, 'sha256');
     is($newsha256, $t_01_sha256, "checksum (sha256) ok for (ref data) $fn, chksum_file default override");
 }
 
@@ -203,16 +171,16 @@ my $empty_sha512 = 'cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36c
     my $fn = "$tmpdirbase/fn_empty_00";
     open(my $fh, '>', $fn) or die $!;
     close($fh) or die $!;
-    my $checksum = chksum_file($fn);
+    my $checksum = Util::CRYPT::chksum_file($fn);
     is($checksum, $empty_sha512, "(empty file) checksum ok for $fn");
-    my $sha512sum= sha512_file($fn);
+    my $sha512sum= Util::CRYPT::sha512_file($fn);
     is($sha512sum, $empty_sha512, "(empty file) sha512sum ok for $fn");
     is($sha512sum, $checksum, 'default for chksum_file is to use sha 512, so they need to be the same');
-    my $sha256sum= sha256_file($fn);
+    my $sha256sum= Util::CRYPT::sha256_file($fn);
     is($sha256sum, $empty_sha256, "(empty file) sha256sum ok for $fn");
-    my $md5sum   = md5_file($fn);
+    my $md5sum   = Util::CRYPT::md5_file($fn);
     is($md5sum, $empty_md5, "(empty file) md5sum ok for $fn");
-    my $newsha256 = chksum_file($fn, 'sha256');
+    my $newsha256 = Util::CRYPT::chksum_file($fn, 'sha256');
     is($newsha256, $empty_sha256, "(empty file) checksum (sha256) ok for $fn, chksum_file default override");
 }
 
@@ -221,17 +189,17 @@ my $empty_sha512 = 'cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36c
     my $fn = "$tmpdirbase/fn_empty_01";
     open(my $fh, '>', $fn) or die $!;
     close($fh) or die $!;
-    my $checksum = chksum_file("cat $fn|");
+    my $checksum = Util::CRYPT::chksum_file("cat $fn|");
     is($checksum, $empty_sha512, "(empty pipe) checksum ok for $fn");
-    my $sha512sum= sha512_file("cat $fn|");
+    my $sha512sum= Util::CRYPT::sha512_file("cat $fn|");
     is($sha512sum, $empty_sha512, "(empty pipe) sha512sum ok for $fn");
     is($sha512sum, $checksum,
         'default for chksum_file is to use sha 512, so they need to be the same');
-    my $sha256sum= sha256_file("cat $fn|");
+    my $sha256sum= Util::CRYPT::sha256_file("cat $fn|");
     is($sha256sum, $empty_sha256, "(empty pipe) sha256sum ok for $fn");
-    my $md5sum   = md5_file("cat $fn|");
+    my $md5sum   = Util::CRYPT::md5_file("cat $fn|");
     is($md5sum, $empty_md5, "(empty pipe) md5sum ok for $fn");
-    my $newsha256 = chksum_file("cat $fn|", 'sha256');
+    my $newsha256 = Util::CRYPT::chksum_file("cat $fn|", 'sha256');
     is($newsha256, $empty_sha256, "(empty pipe) checksum (sha256) ok for $fn, chksum_file default override");
 }
 
@@ -241,42 +209,42 @@ my $empty_sha512 = 'cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36c
     open(my $fh, '>', $fn) or die $!;
     close($fh) or die $!;
     open(my $ifh, '<', $fn) or die $!;
-    my $checksum = chksum_file($ifh);
+    my $checksum = Util::CRYPT::chksum_file($ifh);
     is($checksum, $empty_sha512, "(empty fh) checksum ok for $fn");
-    my $sha512sum= sha512_file($ifh);
+    my $sha512sum= Util::CRYPT::sha512_file($ifh);
     is($sha512sum, $empty_sha512, "(empty fh) sha512sum ok for $fn");
     is($sha512sum, $checksum, 'default for chksum_file is to use sha 512, so they need to be the same');
-    my $sha256sum= sha256_file($ifh);
+    my $sha256sum= Util::CRYPT::sha256_file($ifh);
     is($sha256sum, $empty_sha256, "(empty fh) sha256sum ok for $fn");
-    my $md5sum   = md5_file($ifh);
+    my $md5sum   = Util::CRYPT::md5_file($ifh);
     is($md5sum, $empty_md5, "(empty fh) md5sum ok for $fn");
-    my $newsha256 = chksum_file($ifh, 'sha256');
+    my $newsha256 = Util::CRYPT::chksum_file($ifh, 'sha256');
     is($newsha256, $empty_sha256, "(empty fh) checksum (sha256) ok for $fn, chksum_file default override");
 }
 
 # HMAC sha256 hex checks with data
 {
     my $data = $t_01_data;
-    is(hmac_sha256_hex($data, 'key'), '8a8393d86c302f68c5781b21bd4ca1e9bbb7974587d5adde9c50332e1d8d6ef5', 'hmac sha256 ok (hex)');
-    is(hmac_sha256_base64($data, 'key'), 'ioOT2GwwL2jFeBshvUyh6bu3l0WH1a3enFAzLh2NbvU', 'hmac sha256 ok (base64)');
+    is(Util::CRYPT::hmac_sha256_hex($data, 'key'), '8a8393d86c302f68c5781b21bd4ca1e9bbb7974587d5adde9c50332e1d8d6ef5', 'hmac sha256 ok (hex)');
+    is(Util::CRYPT::hmac_sha256_base64($data, 'key'), 'ioOT2GwwL2jFeBshvUyh6bu3l0WH1a3enFAzLh2NbvU', 'hmac sha256 ok (base64)');
 }
 
 # HMAC sha256 hex check empty
 {
-    is(hmac_sha256_hex('', 'key'), '5d5d139563c95b5967b9bd9a8c9b233a9dedb45072794cd232dc1b74832607d0', 'empty data hmac sha256 ok (hex)');
-    is(hmac_sha256_base64('', 'key'), 'XV0TlWPJW1lnub2ajJsjOp3ttFByeUzSMtwbdIMmB9A', 'empty data hmac sha256 ok (base64)');
+    is(Util::CRYPT::hmac_sha256_hex('', 'key'), '5d5d139563c95b5967b9bd9a8c9b233a9dedb45072794cd232dc1b74832607d0', 'empty data hmac sha256 ok (hex)');
+    is(Util::CRYPT::hmac_sha256_base64('', 'key'), 'XV0TlWPJW1lnub2ajJsjOp3ttFByeUzSMtwbdIMmB9A', 'empty data hmac sha256 ok (base64)');
 }
 
 # HMAC sha256 hex check empty _bis_
 {
     no warnings;
-    is(hmac_sha256_hex(), 'b613679a0814d9ec772f95d778c35fc5ff1697c493715653c6c712144292c5ad', 'empty data hmac sha256 ok (hex)');
-    is(hmac_sha256_base64(), 'thNnmggU2ex3L5XXeMNfxf8Wl8STcVZTxscSFEKSxa0', 'empty data hmac sha256 ok (base64)');
+    is(Util::CRYPT::hmac_sha256_hex(), 'b613679a0814d9ec772f95d778c35fc5ff1697c493715653c6c712144292c5ad', 'empty data hmac sha256 ok (hex)');
+    is(Util::CRYPT::hmac_sha256_base64(), 'thNnmggU2ex3L5XXeMNfxf8Wl8STcVZTxscSFEKSxa0', 'empty data hmac sha256 ok (base64)');
 }
 
 # HMAC sha256 hex check wiki example
 {
-    is(hmac_sha256_hex('The quick brown fox jumps over the lazy dog', 'key'), 'f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8', 'known example data hmac sha256 ok (hex)');
+    is(Util::CRYPT::hmac_sha256_hex('The quick brown fox jumps over the lazy dog', 'key'), 'f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8', 'known example data hmac sha256 ok (hex)');
 }
 
 # generated with:
@@ -291,20 +259,20 @@ my $enc_string_hex = '570cae758c13ac7bb9c7bfb902f6989418ab91419884897f4cf49a0b57
 
 # openssl AES 256
 {
-    my $enc = eval{AES_encrypt("XXXXXXXXXXXXXXXX", $aes_key)};
+    my $enc = eval{Util::CRYPT::AES_encrypt("XXXXXXXXXXXXXXXX", $aes_key)};
     is($@, '', 'no error');
-    is(unpack('H*', $enc), '1edfffceb7ea9bdcc47689f1c7ab401a', 'ok enc AES AES_encrypt()');
-    my $dec = eval{AES_decrypt($enc, $aes_key)};
+    is(unpack('H*', $enc), '1edfffceb7ea9bdcc47689f1c7ab401a', 'ok enc AES Util::CRYPT::AES_encrypt()');
+    my $dec = eval{Util::CRYPT::AES_decrypt($enc, $aes_key)};
     is($@, '', 'no error');
     is($dec, 'X'x16, 'AES 265 bit encrypt via openssl binding');
 }
 
 # openssl AES 256
 {
-    my $enc = eval{AES_encrypt("\x00"x16, $aes_key)};
+    my $enc = eval{Util::CRYPT::AES_encrypt("\x00"x16, $aes_key)};
     is($@, '', 'no error');
-    is(unpack('H*', $enc), '094400758d75017f7577c121299e18ed', 'ok enc AES AES_encrypt(), null byte string');
-    my $dec = eval{AES_decrypt($enc, $aes_key)};
+    is(unpack('H*', $enc), '094400758d75017f7577c121299e18ed', 'ok enc AES Util::CRYPT::AES_encrypt(), null byte string');
+    my $dec = eval{Util::CRYPT::AES_decrypt($enc, $aes_key)};
     is($@, '', 'no error');
     is($dec, "\x00"x16, 'AES 265 bit encrypt via openssl binding, null byte string');
 }
@@ -313,46 +281,46 @@ my $enc_string_hex = '570cae758c13ac7bb9c7bfb902f6989418ab91419884897f4cf49a0b57
 # openssl aes_256_cbc
 {
     my $plaintext = 'The quick brown fox jumps over the lazy dog';
-    my $encryptor = aes_256_cbc_encryptor($aes_key, -iv => "\x00"x16, -header => 'none');
-    my $enc = aes_256_cbc_encrypt_hex($encryptor, $plaintext);
+    my $encryptor = Util::CRYPT::aes_256_cbc_encryptor($aes_key, -iv => "\x00"x16, -header => 'none');
+    my $enc = Util::CRYPT::aes_256_cbc_encrypt_hex($encryptor, $plaintext);
     is($enc, $enc_string_hex, 'encrypted ok (hex): no random salt, no header, fixed iv and aes key');
-    my $decryptor = aes_256_cbc_decryptor($aes_key, -iv => "\x00"x16, -header => 'none');
-    my $dec = aes_256_cbc_decrypt_hex($decryptor, $enc);
+    my $decryptor = Util::CRYPT::aes_256_cbc_decryptor($aes_key, -iv => "\x00"x16, -header => 'none');
+    my $dec = Util::CRYPT::aes_256_cbc_decrypt_hex($decryptor, $enc);
     is($dec, $plaintext, 'decrypted ok (hex): no random salt, no header, fixed iv and aes key');
 }
 
 # openssl aes_256_cbc_string_encrypt_hex/aes_256_cbc_string_decrypt_hex
 {
     my $plaintext = 'The quick brown fox jumps over the lazy dog';
-    my $enc = aes_256_cbc_string_encrypt_hex($aes_key, $plaintext, -iv => "\x00"x16, -header => 'none');
+    my $enc = Util::CRYPT::aes_256_cbc_string_encrypt_hex($aes_key, $plaintext, -iv => "\x00"x16, -header => 'none');
     is($enc, $enc_string_hex, 'string encrypted ok (hex): no random salt, no header, fixed iv and aes key');
-    my $dec = aes_256_cbc_string_decrypt_hex($aes_key, $enc, -iv => "\x00"x16, -header => 'none');
+    my $dec = Util::CRYPT::aes_256_cbc_string_decrypt_hex($aes_key, $enc, -iv => "\x00"x16, -header => 'none');
     is($dec, $plaintext, 'string decrypted ok (hex): no random salt, no header, fixed iv and aes key');
 }
 
 # openssl aes_256_cbc_string_encrypt/aes_256_cbc_string_decrypt
 {
     my $plaintext = 'The quick brown fox jumps over the lazy dog';
-    my $enc = aes_256_cbc_string_encrypt($aes_key, $plaintext, -iv => "\x00"x16, -header => 'none');
-    my $dec = aes_256_cbc_string_decrypt($aes_key, $enc, -iv => "\x00"x16, -header => 'none');
+    my $enc = Util::CRYPT::aes_256_cbc_string_encrypt($aes_key, $plaintext, -iv => "\x00"x16, -header => 'none');
+    my $dec = Util::CRYPT::aes_256_cbc_string_decrypt($aes_key, $enc, -iv => "\x00"x16, -header => 'none');
     is($dec, $plaintext, 'string decrypted ok (non hex): no random salt, no header, fixed iv and aes key');
 }
 
 # openssl aes_256_cbc_string_encrypt/aes_256_cbc_string_decrypt
 {
     my $plaintext = 'The quick brown fox jumps over the lazy dog';
-    my $enc = aes_256_cbc_string_encrypt($aes_key, $plaintext);
+    my $enc = Util::CRYPT::aes_256_cbc_string_encrypt($aes_key, $plaintext);
     isnt($enc, $enc_string_hex, 'string encrypted ok (hex): random salt, header, random iv, encrypted is different from the fixed');
-    my $dec = aes_256_cbc_string_decrypt($aes_key, $enc);
+    my $dec = Util::CRYPT::aes_256_cbc_string_decrypt($aes_key, $enc);
     is($dec, $plaintext, 'string decrypted ok (non hex): random salt, header, random iv and fixed aes key');
 }
 
 # openssl aes_256_cbc_string_encrypt/aes_256_cbc_string_decrypt
 {
     my $plaintext = 'The quick brown fox jumps over the lazy dog';
-    my $enc = aes_256_cbc_string_encrypt($aes_key, $plaintext, -header => 'salt');
+    my $enc = Util::CRYPT::aes_256_cbc_string_encrypt($aes_key, $plaintext, -header => 'salt');
     isnt($enc, $enc_string_hex, 'string encrypted ok (hex): random salt, header, random iv, encrypted is different from the fixed');
-    my $dec = aes_256_cbc_string_decrypt($aes_key, $enc);
+    my $dec = Util::CRYPT::aes_256_cbc_string_decrypt($aes_key, $enc);
     is($dec, $plaintext, 'string decrypted ok (non hex): random salt, header, random iv and fixed aes key');
 }
 
@@ -364,12 +332,12 @@ my $enc_string_hex = '570cae758c13ac7bb9c7bfb902f6989418ab91419884897f4cf49a0b57
     my $enc_string_hex = "e06f63a711e8b7aa9f9440107d4680a117994380ea31d2a299b95302d439b9702c8e65a99236ec920704915cf1a98a44";
     my $plaintext = 'The quick brown fox jumps over the lazy dog';
     is(length($plaintext), 43, 'plaintext size check:43');
-    my $enc_size = AES_256_cbc_encrypt($plaintext, my $enc, $aes_key, $iv);
+    my $enc_size = Util::CRYPT::AES_256_cbc_encrypt($plaintext, my $enc, $aes_key, $iv);
     is($enc_size, 48, 'encrypted: no random salt, no header, fixed iv and aes key');
     is(length($enc), 48, 'ciphertext size check:48');
     is(unpack('H*',$enc//''), $enc_string_hex, 'encrypted: no random salt, no header, fixed iv and aes key');
 
-    my $dec_size = AES_256_cbc_decrypt($enc, my $dec, $aes_key, $iv);
+    my $dec_size = Util::CRYPT::AES_256_cbc_decrypt($enc, my $dec, $aes_key, $iv);
     is($dec_size, 43, 'decrypted: no random salt, no header, fixed iv and aes key');
     is(length($dec), 43, 'ciphertext size check:43');
     is($dec, $plaintext, 'decrypted: no random salt, no header, fixed iv and aes key');
@@ -383,12 +351,12 @@ my $enc_string_hex = '570cae758c13ac7bb9c7bfb902f6989418ab91419884897f4cf49a0b57
     my $enc_string_hex = "6f9ea63688ccb441bac7ea7460e1fa0c55eee3e00c8f3d77b65fd3b9797715531f9ad22ff636055eabd6424609f46021";
     my $plaintext = "The\x00quick\x00brown\x00fox\x00jumps\x00over\x00the\x00lazy\x00dog";
     is(length($plaintext), 43, 'plaintext size check:43');
-    my $enc_size = AES_256_cbc_encrypt($plaintext, my $enc, $aes_key, $iv);
+    my $enc_size = Util::CRYPT::AES_256_cbc_encrypt($plaintext, my $enc, $aes_key, $iv);
     is($enc_size, 48, 'encrypted: no random salt, no header, fixed iv and aes key');
     is(length($enc), 48, 'ciphertext size check:48');
     is(unpack('H*',$enc//''), $enc_string_hex, 'encrypted: no random salt, no header, fixed iv and aes key');
 
-    my $dec_size = AES_256_cbc_decrypt($enc, my $dec, $aes_key, $iv);
+    my $dec_size = Util::CRYPT::AES_256_cbc_decrypt($enc, my $dec, $aes_key, $iv);
     is($dec_size, 43, 'decrypted: no random salt, no header, fixed iv and aes key');
     is(length($dec), 43, 'ciphertext size check:43');
     is($dec, $plaintext, 'decrypted: no random salt, no header, fixed iv and aes key');
@@ -402,12 +370,12 @@ my $enc_string_hex = '570cae758c13ac7bb9c7bfb902f6989418ab91419884897f4cf49a0b57
     my $enc_string_hex = "fe70d794c7d7f339695d22a71db46edf";
     my $plaintext = "";
     is(length($plaintext), 0, 'plaintext size check:0');
-    my $enc_size = AES_256_cbc_encrypt($plaintext, my $enc, $aes_key, $iv);
+    my $enc_size = Util::CRYPT::AES_256_cbc_encrypt($plaintext, my $enc, $aes_key, $iv);
     is($enc_size, 16, 'encrypted: no random salt, no header, fixed iv and aes key');
     is(length($enc), 16, 'ciphertext size check:16');
     is(unpack('H*',$enc), $enc_string_hex, 'encrypted: no random salt, no header, fixed iv and aes key');
 
-    my $dec_size = AES_256_cbc_decrypt($enc, my $dec, $aes_key, $iv);
+    my $dec_size = Util::CRYPT::AES_256_cbc_decrypt($enc, my $dec, $aes_key, $iv);
     is($dec_size, 0, 'decrypted: no random salt, no header, fixed iv and aes key');
     is(length($dec), 0, 'ciphertext size check:0');
     is($dec, $plaintext, 'decrypted: no random salt, no header, fixed iv and aes key');
@@ -419,12 +387,12 @@ my $enc_string_hex = '570cae758c13ac7bb9c7bfb902f6989418ab91419884897f4cf49a0b57
     my $enc_string_hex = "1f788fe6d86c317549697fbf0c07fa43";
     my $plaintext = "";
     is(length($plaintext), 0, 'plaintext size check:0');
-    my $enc_size = AES_256_cbc_encrypt($plaintext, my $enc, $aes_key, $iv);
+    my $enc_size = Util::CRYPT::AES_256_cbc_encrypt($plaintext, my $enc, $aes_key, $iv);
     is($enc_size, 16, 'encrypted: no random salt, no header, fixed iv and aes key');
     is(length($enc), 16, 'ciphertext size check:16');
     is(unpack('H*',$enc), $enc_string_hex, 'encrypted ok');
 
-    my $dec_size = AES_256_cbc_decrypt($enc, my $dec, $aes_key, $iv);
+    my $dec_size = Util::CRYPT::AES_256_cbc_decrypt($enc, my $dec, $aes_key, $iv);
     is($dec_size, 0, 'decrypted: no random salt, no header, fixed iv and aes key');
     is(length($dec), 0, 'ciphertext size check:0');
     is($dec, $plaintext, 'decrypted ok');
@@ -435,12 +403,12 @@ my $enc_string_hex = '570cae758c13ac7bb9c7bfb902f6989418ab91419884897f4cf49a0b57
     my $enc_string_hex = "1f788fe6d86c317549697fbf0c07fa43";
     my $plaintext = "";
     is(length($plaintext), 0, 'plaintext size check:0');
-    my $enc_size = AES_256_cbc_encrypt($plaintext, my $enc, $aes_key);
+    my $enc_size = Util::CRYPT::AES_256_cbc_encrypt($plaintext, my $enc, $aes_key);
     is($enc_size, 16, 'encrypted: no random salt, no header, fixed default null iv and aes key');
     is(length($enc), 16, 'ciphertext size check:16');
     is(unpack('H*',$enc), $enc_string_hex, 'encrypted ok');
 
-    my $dec_size = AES_256_cbc_decrypt($enc, my $dec, $aes_key);
+    my $dec_size = Util::CRYPT::AES_256_cbc_decrypt($enc, my $dec, $aes_key);
     is($dec_size, 0, 'decrypted: no random salt, no header, fixed default null iv and aes key');
     is(length($dec), 0, 'ciphertext size check:0');
     is($dec, $plaintext, 'decrypted ok');
@@ -451,12 +419,12 @@ my $enc_string_hex = '570cae758c13ac7bb9c7bfb902f6989418ab91419884897f4cf49a0b57
     local $SIG{__WARN__} = sub {$nr++};
     my $aes_key = "\x00"x32;
     my $enc_string_hex = "1f788fe6d86c317549697fbf0c07fa43";
-    my $enc_size = AES_256_cbc_encrypt(my $_i, my $enc, $aes_key);
+    my $enc_size = Util::CRYPT::AES_256_cbc_encrypt(my $_i, my $enc, $aes_key);
     is($enc_size, 16, 'encrypted: no random salt, no header, fixed default null iv and aes key');
     is(length($enc), 16, 'ciphertext size check:16');
     is(unpack('H*',$enc), $enc_string_hex, 'encrypted ok');
 
-    my $dec_size = AES_256_cbc_decrypt($enc, my $dec, $aes_key);
+    my $dec_size = Util::CRYPT::AES_256_cbc_decrypt($enc, my $dec, $aes_key);
     is($dec_size, 0, 'decrypted: no random salt, no header, fixed default null iv and aes key');
     is(length($dec), 0, 'ciphertext size check:0');
     is($dec, '', 'decrypted ok, empty result after encrypting undef');
@@ -469,51 +437,51 @@ print "# corner case tests\n";
 {
     local $SIG{__WARN__} = sub {};
     {
-        my $enc_size = eval {AES_256_cbc_encrypt()};
+        my $enc_size = eval {Util::CRYPT::AES_256_cbc_encrypt()};
         like($@, qr/need in parameter/, 'error gotten');
     }
 
     {
-        my $enc_size = eval {AES_256_cbc_encrypt(undef, undef, undef)};
+        my $enc_size = eval {Util::CRYPT::AES_256_cbc_encrypt(undef, undef, undef)};
         like($@, qr/need in parameter/, 'error gotten');
     }
     {
-        my $enc_size = eval {AES_256_cbc_encrypt(my $_i, undef, undef)};
+        my $enc_size = eval {Util::CRYPT::AES_256_cbc_encrypt(my $_i, undef, undef)};
         like($@, qr/need out parameter/, 'error gotten');
     }
     {
-        my $enc_size = eval {AES_256_cbc_encrypt(my $_i, my $_o, undef)};
+        my $enc_size = eval {Util::CRYPT::AES_256_cbc_encrypt(my $_i, my $_o, undef)};
         like($@, qr/key must be 32 bytes long/, 'error gotten');
     }
     {
-        my $enc_size = eval {AES_256_cbc_encrypt(my $_i, my $_o, '')};
+        my $enc_size = eval {Util::CRYPT::AES_256_cbc_encrypt(my $_i, my $_o, '')};
         like($@, qr/key must be 32 bytes long/, 'error gotten');
     }
     {
-        my $enc_size = eval {AES_256_cbc_encrypt(my $_i, my $_o, "\x00"x1)};
+        my $enc_size = eval {Util::CRYPT::AES_256_cbc_encrypt(my $_i, my $_o, "\x00"x1)};
         like($@, qr/key must be 32 bytes long/, 'got error');
     }
     {
-        my $enc_size = eval {AES_256_cbc_encrypt(my $_i, my $out, "\x00"x32)};
+        my $enc_size = eval {Util::CRYPT::AES_256_cbc_encrypt(my $_i, my $out, "\x00"x32)};
         is($@, '', 'no error gotten');
         is($enc_size, 16, 'got 16');
     }
     {
-        my $enc_size = eval {AES_256_cbc_encrypt(my $_i, my $out = '', "\x00"x32)};
+        my $enc_size = eval {Util::CRYPT::AES_256_cbc_encrypt(my $_i, my $out = '', "\x00"x32)};
         is($@, '', 'no error gotten');
         is($enc_size, 16, 'got 16, concatenated OUT var (was empty)');
     }
     {
-        my $enc_size = eval {AES_256_cbc_encrypt(my $_i, my $out = 'XX', "\x00"x32)};
+        my $enc_size = eval {Util::CRYPT::AES_256_cbc_encrypt(my $_i, my $out = 'XX', "\x00"x32)};
         is($@, '', 'no error gotten');
         is($enc_size, 16, 'got 16, cleared OUT var');
     }
     {
-        my $enc_size = eval {AES_256_cbc_encrypt("The quick brown fox jumps over the lazy dog", my $_o, "\x00"x32, "\x00"x1)};
+        my $enc_size = eval {Util::CRYPT::AES_256_cbc_encrypt("The quick brown fox jumps over the lazy dog", my $_o, "\x00"x32, "\x00"x1)};
         like($@, qr/iv key must be 16 bytes long/, 'error gotten, IV wrong size');
     }
     {
-        my $enc_size = eval {AES_256_cbc_encrypt("The quick brown fox jumps over the lazy dog", my $_o, "\x00"x32, '')};
+        my $enc_size = eval {Util::CRYPT::AES_256_cbc_encrypt("The quick brown fox jumps over the lazy dog", my $_o, "\x00"x32, '')};
         like($@, qr/iv key must be 16 bytes long/, 'error gotten, IV wrong size');
     }
 }
@@ -524,53 +492,53 @@ print "# corner case tests\n";
     {
         my $_o;
         # LEAVE THE API DIRECT HERE, don't use a var!
-        my $enc_size = eval {AES_256_cbc_encrypt("The quick brown fox jumps over the lazy dog", $_o, "\x00"x32, "\x00"x16, 'aes-256-cbc', undef, undef, 43)};
+        my $enc_size = eval {Util::CRYPT::AES_256_cbc_encrypt("The quick brown fox jumps over the lazy dog", $_o, "\x00"x32, "\x00"x16, 'aes-256-cbc', undef, undef, 43)};
         is($@, '', 'no error gotten, no SV used, directly parameters');
         is($enc_size, 48, 'got 48 bytes encrypted');
         is(unpack('H*', $_o//''), $enc_cipher, 'encrypted ok, 0 IV');
     }
     {
-        my ($enc_size, $enc_output) = eval {my $_o; AES_256_cbc_encrypt("The quick brown fox jumps over the lazy dog", $_o, $aes_key, undef, undef, undef, undef, undef), $_o};
+        my ($enc_size, $enc_output) = eval {my $_o; Util::CRYPT::AES_256_cbc_encrypt("The quick brown fox jumps over the lazy dog", $_o, $aes_key, undef, undef, undef, undef, undef), $_o};
         is($@, '', 'no error gotten, no SV used, directly parameters');
         is($enc_size, 48, 'got 48 bytes encrypted');
         is(unpack('H*', $enc_output//''), $enc_cipher, 'encrypted ok, undef IV');
     }
     {
-        my ($enc_size, $enc_output) = eval {my $_o; AES_256_cbc_encrypt("The quick brown fox jumps over the lazy dog", $_o, $aes_key, undef, undef, undef, undef, 0), $_o};
+        my ($enc_size, $enc_output) = eval {my $_o; Util::CRYPT::AES_256_cbc_encrypt("The quick brown fox jumps over the lazy dog", $_o, $aes_key, undef, undef, undef, undef, 0), $_o};
         is($@, '', 'no error gotten, no SV used, directly parameters');
         is($enc_size, 16, 'got 16 bytes encrypted, len=0');
         is(unpack('H*', $enc_output//''), '1f788fe6d86c317549697fbf0c07fa43', 'encrypted ok, undef IV');
-        my $dec_size = AES_256_cbc_decrypt($enc_output, my $dec, $aes_key);
+        my $dec_size = Util::CRYPT::AES_256_cbc_decrypt($enc_output, my $dec, $aes_key);
         is($dec_size, 0, 'decrypted: no random salt, no header, fixed default null iv and aes key');
         is(length($dec), 0, 'ciphertext size check:0');
         is($dec, '', 'decrypted ok, empty result after encrypting undef');
     }
     {
-        my ($enc_size, $enc_output) = eval {my $_o; AES_256_cbc_encrypt("The quick brown fox jumps over the lazy dog", $_o, $aes_key, undef, undef, undef, undef, 1), $_o};
+        my ($enc_size, $enc_output) = eval {my $_o; Util::CRYPT::AES_256_cbc_encrypt("The quick brown fox jumps over the lazy dog", $_o, $aes_key, undef, undef, undef, undef, 1), $_o};
         is($@, '', 'no error gotten, no SV used, directly parameters');
         is($enc_size, 16, 'got 16 bytes encrypted, len=1');
         is(unpack('H*', $enc_output//''), '47d8b2499c879bff4d6332dbc0627262', 'encrypted ok, undef IV');
-        my $dec_size = AES_256_cbc_decrypt($enc_output, my $dec, $aes_key);
+        my $dec_size = Util::CRYPT::AES_256_cbc_decrypt($enc_output, my $dec, $aes_key);
         is($dec_size, 1, 'decrypted: len=1');
         is(length($dec), 1, 'ciphertext size check:1');
         is($dec, 'T', 'decrypted ok, 1 byte result after encrypting undef: T');
     }
     {
-        my ($enc_size, $enc_output) = eval {my $_o; AES_256_cbc_encrypt("The quick brown fox jumps over the lazy dog", $_o, $aes_key, undef, undef, undef, undef, 15), $_o};
+        my ($enc_size, $enc_output) = eval {my $_o; Util::CRYPT::AES_256_cbc_encrypt("The quick brown fox jumps over the lazy dog", $_o, $aes_key, undef, undef, undef, undef, 15), $_o};
         is($@, '', 'no error gotten, no SV used, directly parameters');
         is($enc_size, 16, 'got 16 bytes encrypted, len=15');
         is(unpack('H*', $enc_output//''), '40038e5bfa918763aecf7493c981f3aa', 'encrypted ok, undef IV');
-        my $dec_size = AES_256_cbc_decrypt($enc_output, my $dec, $aes_key);
+        my $dec_size = Util::CRYPT::AES_256_cbc_decrypt($enc_output, my $dec, $aes_key);
         is($dec_size, 15, 'decrypted: len=15');
         is(length($dec), 15, 'ciphertext size check:15');
         is($dec, 'The quick brown', 'decrypted ok, 15 bytes');
     }
     {
-        my ($enc_size, $enc_output) = eval {my $_o; AES_256_cbc_encrypt("The quick brown fox jumps over the lazy dog", $_o, $aes_key, undef, undef, undef, undef, 10_000), $_o};
+        my ($enc_size, $enc_output) = eval {my $_o; Util::CRYPT::AES_256_cbc_encrypt("The quick brown fox jumps over the lazy dog", $_o, $aes_key, undef, undef, undef, undef, 10_000), $_o};
         is($@, '', 'no error gotten, no SV used, directly parameters');
         is($enc_size, 48, 'got 48 bytes encrypted, len=10_000 > size of string, should clip');
         is(unpack('H*', $enc_output//''), $enc_cipher, 'encrypted ok, undef IV');
-        my $dec_size = AES_256_cbc_decrypt($enc_output, my $dec, $aes_key);
+        my $dec_size = Util::CRYPT::AES_256_cbc_decrypt($enc_output, my $dec, $aes_key);
         is($dec_size, 43, 'decrypted: len=43');
         is(length($dec), 43, 'ciphertext size check:43');
         is($dec, 'The quick brown fox jumps over the lazy dog', 'decrypted ok, 43 bytes');
@@ -583,38 +551,38 @@ print "# corner case tests\n";
     my $enc_size;
     my $enc_output;
     {
-        ($enc_size, $enc_output) = eval {my $_o; AES_256_cbc_encrypt($plaintext, $_o, @cfg), $_o};
+        ($enc_size, $enc_output) = eval {my $_o; Util::CRYPT::AES_256_cbc_encrypt($plaintext, $_o, @cfg), $_o};
         is($@, '', 'no error gotten, no SV used, directly parameters');
         is($enc_size, 48, 'got 48 bytes encrypted, len=10_000 > size of string, should clip');
         is(unpack('H*', $enc_output//''), $enc_cipher, 'encrypted ok, undef IV');
-        my $dec_size = AES_256_cbc_decrypt($enc_output, my $dec, @cfg);
+        my $dec_size = Util::CRYPT::AES_256_cbc_decrypt($enc_output, my $dec, @cfg);
         is($dec_size, 43, 'decrypted: len=43');
         is(length($dec), 43, 'ciphertext size check:43');
         is($dec, 'The quick brown fox jumps over the lazy dog', 'decrypted ok, 43 bytes');
     }
     {
         my @cfg = (undef, undef, "aes-256-cbc", "some bad password", "\x11"x8);
-        my $dec_size = eval{AES_256_cbc_decrypt($enc_output, my $dec, @cfg)};
-        like($@, qr/101077092/, 'error 101077092 openssl');
+        my $dec_size = eval{Util::CRYPT::AES_256_cbc_decrypt($enc_output, my $dec, @cfg)};
+        like($@, qr/\d{6,}/, 'error openssl code (differs per OpenSSL version)');
     }
     {
         my @cfg = (undef, undef, "aes-256-cbc", "some\x00password", "\x00"x8);
-        my $dec_size = eval{AES_256_cbc_decrypt($enc_output, my $dec, @cfg)};
-        like($@, qr/101077092/, 'error 101077092 openssl');
+        my $dec_size = eval{Util::CRYPT::AES_256_cbc_decrypt($enc_output, my $dec, @cfg)};
+        like($@, qr/\d{6,}/, 'error openssl code (differs per OpenSSL version)');
     }
     {
         my @cfg = (undef, undef, "aes-256-cbc", "some\x00password", undef);
-        my $dec_size = eval{AES_256_cbc_decrypt($enc_output, my $dec, @cfg)};
-        like($@, qr/101077092/, 'error 101077092 openssl');
+        my $dec_size = eval{Util::CRYPT::AES_256_cbc_decrypt($enc_output, my $dec, @cfg)};
+        like($@, qr/\d{6,}/, 'error openssl code (differs per OpenSSL version)');
     }
     {
         my @cfg = (undef, undef, "aes-256-cbc", "some\x00password", "\x00"x1);
-        my $dec_size = eval{AES_256_cbc_decrypt($enc_output, my $dec, @cfg)};
+        my $dec_size = eval{Util::CRYPT::AES_256_cbc_decrypt($enc_output, my $dec, @cfg)};
         like($@, qr/salt needs to be 8 bytes, got/, 'error wrong salt size openssl');
     }
     {
         my @cfg = (undef, undef, "aes-256-cbc", "some\x00password", "\x00"x10);
-        my $dec_size = eval{AES_256_cbc_decrypt($enc_output, my $dec, @cfg)};
+        my $dec_size = eval{Util::CRYPT::AES_256_cbc_decrypt($enc_output, my $dec, @cfg)};
         like($@, qr/salt needs to be 8 bytes, got/, 'error wrong salt size openssl');
     }
 }
@@ -625,27 +593,27 @@ print "# corner case tests\n";
     my $enc_output;
     {
         my @cfg = (undef, undef, "aes-256-cbc", "some\x00password", undef);
-        ($enc_size, $enc_output) = eval {my $_o; AES_256_cbc_encrypt($plaintext, $_o, @cfg), $_o};
+        ($enc_size, $enc_output) = eval {my $_o; Util::CRYPT::AES_256_cbc_encrypt($plaintext, $_o, @cfg), $_o};
         is($@, '', 'no error gotten, no SV used, directly parameters');
         is($enc_size, 48, 'got 48 bytes encrypted, len=10_000 > size of string, should clip');
         is(unpack('H*', $enc_output//''), $enc_cipher, 'encrypted ok, undef IV');
     }
     {
         my @cfg = (undef, undef, "aes-256-cbc", "some\x00password", undef);
-        my $dec_size = AES_256_cbc_decrypt($enc_output, my $dec, @cfg);
+        my $dec_size = Util::CRYPT::AES_256_cbc_decrypt($enc_output, my $dec, @cfg);
         is($dec_size, 43, 'decrypted: len=43');
         is(length($dec), 43, 'ciphertext size check:43');
         is($dec, 'The quick brown fox jumps over the lazy dog', 'decrypted ok, 43 bytes');
     }
     {
         my @cfg = (undef, undef, "aes-256-cbc", "some\x00password", "\x14"x8);
-        my $dec_size = eval {AES_256_cbc_decrypt($enc_output, my $dec, @cfg)};
-        like($@, qr/101077092/, 'error 101077092 openssl, same correct pass, different salt');
+        my $dec_size = eval {Util::CRYPT::AES_256_cbc_decrypt($enc_output, my $dec, @cfg)};
+        like($@, qr/\d{6,}/, 'error openssl code (differs per OpenSSL version), same correct pass, different salt');
     }
     {
         my @cfg = (undef, undef, "aes-256-cbc", "some bad password", undef);
-        my $dec_size = eval{AES_256_cbc_decrypt($enc_output, my $dec, @cfg)};
-        like($@, qr/101077092/, 'error 101077092 openssl, bad pass');
+        my $dec_size = eval{Util::CRYPT::AES_256_cbc_decrypt($enc_output, my $dec, @cfg)};
+        like($@, qr/\d{6,}/, 'error openssl code (differs per OpenSSL version), bad pass');
     }
 }
 {
@@ -655,21 +623,21 @@ print "# corner case tests\n";
     my $enc_output;
     {
         my @cfg = (undef, undef, "aes-256-cbc", undef, "\x12"x8);
-        ($enc_size, $enc_output) = eval {my $_o; AES_256_cbc_encrypt($plaintext, $_o, @cfg), $_o};
+        ($enc_size, $enc_output) = eval {my $_o; Util::CRYPT::AES_256_cbc_encrypt($plaintext, $_o, @cfg), $_o};
         is($@, '', 'no error gotten, no SV used, directly parameters');
         is($enc_size, 48, 'got 48 bytes encrypted, no pass');
         is(unpack('H*', $enc_output//''), $enc_cipher, 'encrypted ok, no pass');
     }
     {
         my @cfg = (undef, undef, "aes-256-cbc", undef, "\x12"x8);
-        my $dec_size = AES_256_cbc_decrypt($enc_output, my $dec, @cfg);
+        my $dec_size = Util::CRYPT::AES_256_cbc_decrypt($enc_output, my $dec, @cfg);
         is($dec_size, 43, 'decrypted: len=43');
         is(length($dec), 43, 'ciphertext size check:43');
         is($dec, 'The quick brown fox jumps over the lazy dog', 'decrypted ok, 43 bytes, no pass');
     }
     {
         my @cfg = (undef, undef, "aes-256-cbc", undef, "\x13"x8);
-        my $dec_size = AES_256_cbc_decrypt($enc_output, my $dec, @cfg);
+        my $dec_size = Util::CRYPT::AES_256_cbc_decrypt($enc_output, my $dec, @cfg);
         is($@, '', 'no error, but wrong/different IV: needs to decrypt');
         is($dec_size, 43, 'decrypted: len=43');
         is(length($dec), 43, 'ciphertext size check:43');
@@ -677,8 +645,8 @@ print "# corner case tests\n";
     }
     {
         my @cfg = (undef, undef, "aes-256-cbc", "some\x00reallybad\x00pass", "\x12"x8);
-        my $dec_size = eval {AES_256_cbc_decrypt($enc_output, my $dec, @cfg)};
-        like($@, qr/101077092/, 'error 101077092 openssl');
+        my $dec_size = eval {Util::CRYPT::AES_256_cbc_decrypt($enc_output, my $dec, @cfg)};
+        like($@, qr/\d{6,}/, 'error openssl code (differs per OpenSSL version)');
     }
 }
 
@@ -688,27 +656,27 @@ print "# corner case tests\n";
     {
         # encrypt
         my @cfg = (undef, undef, "aes-256-cbc", "some\x00pass", "\x12"x8, undef, undef, 'md5');
-        my ($enc_size, $enc_output) = eval {my $_o; AES_256_cbc_encrypt($plaintext, $_o, @cfg), $_o};
+        my ($enc_size, $enc_output) = eval {my $_o; Util::CRYPT::AES_256_cbc_encrypt($plaintext, $_o, @cfg), $_o};
         is($@, '', 'no error gotten, no SV used, directly parameters');
         is($enc_size, 48, 'got 48 bytes encrypted, len=10_000 > size of string, should clip');
         is(unpack('H*', $enc_output//''), $enc_cipher, 'encrypted ok, undef IV');
         # decrypt
-        my $dec_size = AES_256_cbc_decrypt($enc_output, my $dec, @cfg);
+        my $dec_size = Util::CRYPT::AES_256_cbc_decrypt($enc_output, my $dec, @cfg);
         is($dec_size, 43, 'decrypted: len=43');
         is(length($dec), 43, 'ciphertext size check:43');
         is($dec, 'The quick brown fox jumps over the lazy dog', 'decrypted ok, 43 bytes');
         # Crypt::CBC wrapper encrypt
         my @crypt_cfg = (undef, $plaintext, -key => "some\x00pass", -literal_key => 0, -keysize => 32, -salt => "\x12"x8, -cipher => 'Crypt::OpenSSL::AES', -header => 'salt');
         {
-            my $enc_bis = aes_256_cbc_string_encrypt_hex(@crypt_cfg);
+            my $enc_bis = Util::CRYPT::aes_256_cbc_string_encrypt_hex(@crypt_cfg);
             is(substr($enc_bis, 32), unpack('H*', $enc_output), 'crypt::cbc with AES openssl cipher does the same');
         }
         {
-            my $enc_bis = aes_256_cbc_string_encrypt_hex(@crypt_cfg, -cipher => 'Rijndael');
+            my $enc_bis = Util::CRYPT::aes_256_cbc_string_encrypt_hex(@crypt_cfg, -cipher => 'Rijndael');
             is(substr($enc_bis, 32), unpack('H*', $enc_output), 'crypt::cbc with AES openssl cipher does the same');
         }
         {
-            my $enc_bis = aes_256_cbc_string_encrypt_hex(@crypt_cfg);
+            my $enc_bis = Util::CRYPT::aes_256_cbc_string_encrypt_hex(@crypt_cfg);
             is(substr($enc_bis, 0, 32), '53616c7465645f5f1212121212121212', 'crypt::cbc with AES openssl cipher header check');
         }
     }

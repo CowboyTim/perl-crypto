@@ -56,6 +56,9 @@ CODE:
             croak("aes set decrypt key failed %d", r);
         AES_decrypt(SvPVx_nolen(in_data), SvPV_nolen(RETVAL), &ssl_aes_key);
     }
+    /* AES writes one block into the buffer, the SV must know its length */
+    SvCUR_set(RETVAL, insize);
+    *SvEND(RETVAL) = '\0';
 OUTPUT:
 	RETVAL
 

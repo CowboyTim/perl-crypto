@@ -1,9 +1,14 @@
-blib/
-pm_to_blib
+# build output (perl Makefile.PL && make)
 Makefile
 Makefile.old
+MYMETA.*
+blib/
+pm_to_blib
 *.o
-*.so
 *.bs
-*.exe
-/MYMETA.yml
+*.so
+# no hand-written C: the .c is generated from each .xs
+*.c
+cover_db/
+*.tar.gz
+*.bak
